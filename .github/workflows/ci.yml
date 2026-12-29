@@ -51,7 +51,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -82,7 +82,7 @@ jobs:
           echo "::add-mask::$(grep '^OPSDESK_SEED_PASSWORD=' .env | cut -d= -f2-)"
       - name: Build and start the stack (database, backend, web)
         run: docker compose up -d --build --wait --wait-timeout 300
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
