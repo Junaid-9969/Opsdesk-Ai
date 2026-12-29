@@ -1,0 +1,43 @@
+# ---- secrets and local configuration: never commit these --------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+
+# ---- Java / Maven ---------------------------------------------------------------------------
+backend/target/
+backend/data/
+*.class
+*.log
+hs_err_pid*
+
+# ---- Node / Angular ---------------------------------------------------------------------------
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.vite/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+npm-debug.log*
+
+# ---- editors, OS ----------------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.DS_Store
+Thumbs.db
+*.swp
+
+# ---- local data written by the application -----------------------------------------------------
+data/
+uploads/

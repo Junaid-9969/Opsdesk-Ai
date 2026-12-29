@@ -1,0 +1,12 @@
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 14px 16px; }
+.filters .grow { flex: 1 1 260px; }
+.filters .grow .od-input { width: 100%; }
+.filter-actions { display: flex; gap: 8px; align-items: center; }
+.list .title { max-width: 440px; min-width: 200px; }
+.nowrap { white-space: nowrap; }
+.sort { all: unset; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
+.sort:hover { color: var(--od-text); }
+.sort:focus-visible { outline: 2px solid var(--od-primary); border-radius: 4px; }
+.busy { opacity: 0.65; transition: opacity 0.15s; }
+.pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.od-filter.inline { flex-direction: row; align-items: center; gap: 8px; }

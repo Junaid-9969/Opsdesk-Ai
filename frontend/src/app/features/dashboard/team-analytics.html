@@ -1,0 +1,118 @@
+<div class="od-page od-stack" style="--gap: 20px">
+  <od-page-header [title]="heading()" [subtitle]="subtitle()">
+    @if (view.data(); as d) {
+      @if (d.availableTeams.length > 1 || orgWide()) {
+        <label class="od-filter">Team
+          <select class="od-select" [value]="teamId() ?? d.team?.id ?? ''" (change)="selectTeam($any($event.target).value)">
+            @if (orgWide()) {
+              <option value="">All teams</option>
+            }
+            @for (team of d.availableTeams; track team.id) {
+              <option [value]="team.id">{{ team.name }}</option>
+            }
+          </select>
+        </label>
+      }
+    }
+    <label class="od-filter">Period
+      <select class="od-select" [value]="days()" (change)="selectDays($any($event.target).value)">
+        @for (option of dayOptions; track option) {
+          <option [value]="option">Last {{ option }} days</option>
+        }
+      </select>
+    </label>
+    @if (showExport()) {
+      <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="exporting()">
+        <od-icon name="download" [size]="18" /> {{ exporting() ? 'Preparing…' : 'Export CSV' }}
+      </button>
+    }
+  </od-page-header>
+
+  @if (view.loading()) {
+    <od-loading [count]="3" [height]="96" />
+  } @else if (view.error(); as err) {
+    <od-error-state [message]="err.message" (retry)="view.reload()" />
+  } @else if (vm(); as v) {
+    <div class="od-grid" style="--min: 170px">
+      <od-stat label="Backlog" [value]="v.d.backlog" icon="inventory_2" hint="All open tickets" link="/tickets" [query]="{ scope: 'ALL', open: true }" />
+      <od-stat label="Unassigned" [value]="v.d.unassigned" icon="inbox" [tone]="v.d.unassigned > 0 ? 'warning' : 'neutral'" link="/tickets" [query]="{ scope: 'ALL', assignment: 'UNASSIGNED', open: true }" />
+      <od-stat label="Overdue" [value]="v.d.overdue" icon="error" [tone]="v.d.overdue > 0 ? 'danger' : 'neutral'" link="/tickets" [query]="{ scope: 'ALL', overdue: true }" />
+      <od-stat label="At risk" [value]="v.d.atRisk" icon="warning" [tone]="v.d.atRisk > 0 ? 'warning' : 'neutral'" link="/tickets" [query]="{ scope: 'ALL', slaState: 'AT_RISK' }" />
+      <od-stat label="Created" [value]="v.d.createdInPeriod" icon="add_circle" [hint]="'last ' + v.d.periodDays + ' days'" />
+      <od-stat label="Resolved" [value]="v.d.resolvedInPeriod" icon="task_alt" tone="success" [hint]="'last ' + v.d.periodDays + ' days'" />
+      <od-stat label="SLA compliance" [value]="v.d.slaCompliancePercent === null ? 'no data' : v.d.slaCompliancePercent.toFixed(1) + '%'" icon="timer" hint="Resolution deadlines met" />
+      <od-stat label="Avg first response" [value]="duration(v.d.avgFirstResponseMinutes)" icon="reply" hint="Calendar time" />
+      <od-stat label="Avg resolution" [value]="duration(v.d.avgResolutionMinutes)" icon="schedule" hint="Calendar time" />
+    </div>
+
+    <div class="od-two">
+      <section class="od-card" aria-labelledby="flow-h">
+        <h2 id="flow-h">Created and resolved per day</h2>
+        <od-line-chart [labels]="v.dayLabels" [series]="v.flow" [legend]="true" ariaLabel="Tickets created and resolved per day" />
+      </section>
+      <section class="od-card" aria-labelledby="sla-h">
+        <h2 id="sla-h">SLA compliance per day</h2>
+        @if (v.slaHasData) {
+          <od-line-chart [labels]="v.slaLabels" [series]="v.sla" [yMax]="100" unit="%" ariaLabel="SLA compliance per day" />
+        } @else {
+          <p class="od-muted">No SLA deadline concluded in this period, so there is nothing to measure yet.</p>
+        }
+      </section>
+    </div>
+
+    <div class="od-grid" style="--min: 280px">
+      <section class="od-card" aria-labelledby="status-h">
+        <h2 id="status-h">Tickets by status</h2>
+        <od-donut [items]="v.status" [colors]="statusColors" ariaLabel="Tickets by status" />
+      </section>
+      <section class="od-card" aria-labelledby="prio-h">
+        <h2 id="prio-h">Tickets by priority</h2>
+        <od-donut [items]="v.priority" [colors]="priorityColors" ariaLabel="Tickets by priority" />
+      </section>
+      <section class="od-card" aria-labelledby="cat-h">
+        <h2 id="cat-h">Tickets by category</h2>
+        <od-bar-list [items]="v.d.volumeByCategory" />
+      </section>
+    </div>
+
+    <div class="od-two">
+      <section class="od-card" aria-labelledby="load-h">
+        <h2 id="load-h">Workload by agent</h2>
+        @if (v.d.workloadByAgent.length === 0) {
+          <p class="od-muted">No open tickets are assigned.</p>
+        } @else {
+          <div class="od-table-wrap">
+            <table class="od-table">
+              <thead><tr><th>Agent</th><th class="od-num">Open</th><th class="od-num">At risk</th><th class="od-num">Overdue</th></tr></thead>
+              <tbody>
+                @for (a of v.d.workloadByAgent; track a.userId) {
+                  <tr>
+                    <td>{{ a.displayName }}</td>
+                    <td class="od-num">{{ a.open }}</td>
+                    <td class="od-num">{{ a.atRisk }}</td>
+                    <td class="od-num" [class.bad]="a.overdue > 0">{{ a.overdue }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+      <section class="od-card" aria-labelledby="kw-h">
+        <div class="od-card-head">
+          <h2 id="kw-h">Recurring words</h2>
+          <span class="od-spacer"></span>
+          <a routerLink="/insights">Recurring problems</a>
+        </div>
+        <p class="od-muted od-small">Words that appear most often in new tickets of this period.</p>
+        <div class="chips">
+          @for (k of v.d.recurringKeywords; track k.label) {
+            <span class="od-chip">{{ k.label }} <b>{{ k.count }}</b></span>
+          } @empty {
+            <span class="od-muted">Not enough tickets yet.</span>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,33 @@
+# Production. Activate with SPRING_PROFILES_ACTIVE=prod
+# Everything sensitive (database password, AI key, SMTP password, bootstrap admin) must come from
+# environment variables or a secret manager. Nothing is read from this file.
+server:
+  forward-headers-strategy: native                  # honour X-Forwarded-* from the reverse proxy / platform
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+spring:
+  jpa:
+    show-sql: false
+
+logging:
+  structured:
+    format:
+      console: ecs                                   # one JSON object per line, ready for any log shipper
+  level:
+    root: WARN
+    com.opsdesk: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+opsdesk:
+  security:
+    hsts-enabled: true
+  seed:
+    enabled: false                                   # demo data can never be seeded in production

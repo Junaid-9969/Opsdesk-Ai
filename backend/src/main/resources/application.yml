@@ -1,0 +1,171 @@
+# =====================================================================================
+# OpsDesk AI — base configuration. Safe defaults; nothing here is a secret.
+#
+# Layering (later wins):  this file  <  application-<profile>.yml  <  environment variables
+# Profiles:  dev  (local development: Swagger, demo-data seeder, relaxed cookies)
+#            prod (hardened: JSON logs, secure cookies, no Swagger)
+# Run locally with the dev profile:  SPRING_PROFILES_ACTIVE=dev   (see README)
+# Every ${NAME:default} below can be overridden by an environment variable called NAME.
+# A ".env" file at the repository root is picked up automatically when it exists (see .env.example).
+# =====================================================================================
+spring:
+  application:
+    name: opsdesk-ai
+  config:
+    import: "optional:file:../.env[.properties]"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${OPSDESK_DB_URL:jdbc:postgresql://localhost:5432/opsdesk}
+    username: ${OPSDESK_DB_USER:opsdesk}
+    password: ${OPSDESK_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${OPSDESK_DB_POOL_MAX:10}
+      minimum-idle: ${OPSDESK_DB_POOL_MIN_IDLE:2}
+      connection-timeout: 10000
+      validation-timeout: 5000
+      max-lifetime: 1500000
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway creates and evolves the schema. Hibernate only *validates* that the entities match it.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 32
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  session:
+    timeout: ${OPSDESK_SESSION_TIMEOUT:8h}
+    jdbc:
+      initialize-schema: never        # the tables are created by Flyway (V1)
+      cleanup-cron: "0 */5 * * * *"
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  mail:
+    # Leave spring.mail.host empty to run without SMTP: notifications are then recorded with email_status=LOG_ONLY.
+    host: ${OPSDESK_SMTP_HOST:}
+    port: ${OPSDESK_SMTP_PORT:587}
+    username: ${OPSDESK_SMTP_USER:}
+    password: ${OPSDESK_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${OPSDESK_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${OPSDESK_SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: ${OPSDESK_FORWARD_HEADERS:none}   # set to "native" behind a reverse proxy
+  servlet:
+    session:
+      cookie:
+        name: OPSDESK_SESSION
+        http-only: true
+        secure: ${OPSDESK_COOKIE_SECURE:true}
+        same-site: ${OPSDESK_COOKIE_SAMESITE:lax}
+        path: /
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+  tomcat:
+    max-swallow-size: 13MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    build:
+      enabled: true
+    java:
+      enabled: false
+    os:
+      enabled: false
+    env:
+      enabled: false
+
+springdoc:
+  # Disabled by default; the dev profile switches the API documentation on.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"
+  level:
+    root: INFO
+    com.opsdesk: INFO
+    org.hibernate.orm.deprecation: ERROR
+
+# -------------------------------------------------------------------------------------
+# OpsDesk settings (typed in com.opsdesk.config.OpsDeskProperties)
+# -------------------------------------------------------------------------------------
+opsdesk:
+  security:
+    # Exact origins only (no wildcards). Not needed when the browser talks to a single origin via the proxy.
+    cors-allowed-origins: ${OPSDESK_CORS_ALLOWED_ORIGINS:http://localhost:4200}
+    bcrypt-strength: 12
+    password-min-length: 10
+    login-max-failures: ${OPSDESK_LOGIN_MAX_FAILURES:5}
+    login-window: ${OPSDESK_LOGIN_WINDOW:15m}
+    hsts-enabled: ${OPSDESK_HSTS_ENABLED:false}
+  storage:
+    type: ${OPSDESK_STORAGE_TYPE:local}                  # local | s3
+    local-dir: ${OPSDESK_STORAGE_LOCAL_DIR:./data/attachments}
+    max-file-size: 10MB
+    max-files-per-request: 5
+    s3:
+      endpoint: ${OPSDESK_S3_ENDPOINT:}
+      region: ${OPSDESK_S3_REGION:us-east-1}
+      bucket: ${OPSDESK_S3_BUCKET:}
+      access-key: ${OPSDESK_S3_ACCESS_KEY:}
+      secret-key: ${OPSDESK_S3_SECRET_KEY:}
+      path-style: ${OPSDESK_S3_PATH_STYLE:true}
+  mail:
+    from: ${OPSDESK_MAIL_FROM:no-reply@opsdesk.local}
+    base-url: ${OPSDESK_PUBLIC_URL:http://localhost:4200}
+  ai:
+    provider: ${OPSDESK_AI_PROVIDER:none}                # none | openai | anthropic | mock
+    base-url: ${OPSDESK_AI_BASE_URL:}
+    api-key: ${OPSDESK_AI_API_KEY:}
+    model: ${OPSDESK_AI_MODEL:}
+    timeout: ${OPSDESK_AI_TIMEOUT:30s}
+    max-retries: 2
+    max-prompt-chars: 12000
+    max-output-tokens: 1024
+    temperature: 0.2
+  seed:
+    enabled: false
+    demo-password: ${OPSDESK_SEED_PASSWORD:}
+  bootstrap-admin:
+    email: ${OPSDESK_BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${OPSDESK_BOOTSTRAP_ADMIN_PASSWORD:}
+    display-name: ${OPSDESK_BOOTSTRAP_ADMIN_NAME:System Administrator}
+  scheduling:
+    enabled: true
+    sla-check-delay: 1m
+    auto-close-cron: "0 */10 * * * *"
+    housekeeping-cron: "0 15 * * * *"

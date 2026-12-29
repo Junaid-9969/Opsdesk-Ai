@@ -1,0 +1,18 @@
+# Keeps the Docker build context small and free of local files and secrets.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/node_modules
+**/dist
+**/.angular
+**/target
+**/test-results
+**/playwright-report
+**/coverage
+**/*.log
+.idea
+.vscode
+docs
+*.zip

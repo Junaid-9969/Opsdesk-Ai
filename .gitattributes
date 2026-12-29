@@ -1,0 +1,9 @@
+# Keep scripts runnable on every OS after a git checkout.
+* text=auto
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary

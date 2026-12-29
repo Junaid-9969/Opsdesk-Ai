@@ -1,0 +1,259 @@
+<div class="od-page od-stack">
+  @if (ticket.loading()) {
+    <od-loading [count]="5" [height]="56" />
+  } @else if (ticket.error(); as err) {
+    @if (err.status === 404) {
+      <od-empty icon="search_off" title="Ticket not found" message="It may not exist, or you may not have access to it.">
+        <a mat-flat-button routerLink="/tickets">Back to tickets</a>
+      </od-empty>
+    } @else {
+      <od-error-state [message]="err.message" (retry)="refreshAll()" />
+    }
+  } @else if (ticket.data(); as t) {
+    <od-page-header [title]="t.title" [subtitle]="t.ticketNumber + ' · ' + typeLabel(t.ticketType)" back="/tickets" backLabel="Tickets">
+      @if (t.actions.canAcceptForSelf) {
+        <button mat-flat-button type="button" [disabled]="acting()" (click)="accept(t)"><od-icon name="person_add" [size]="18" /> Accept ticket</button>
+      }
+      @for (option of t.allowedTransitions; track option.to; let first = $first) {
+        <button mat-stroked-button type="button" [class.primary]="first && !t.actions.canAcceptForSelf" (click)="changeStatus(t, option)">{{ option.label }}</button>
+      }
+      @if (t.actions.canAssign) {
+        <button mat-stroked-button type="button" (click)="assign(t)"><od-icon name="assignment_ind" [size]="18" /> Assign</button>
+      }
+      @if (t.actions.canEdit) {
+        <button mat-stroked-button type="button" (click)="edit(t)"><od-icon name="edit" [size]="18" /> Edit</button>
+      }
+    </od-page-header>
+
+    <div class="badges" aria-label="Ticket state">
+      <od-status [status]="t.status" [staff]="staff()" />
+      <od-priority [priority]="t.priority" />
+      @if (t.sla && t.sla.state !== 'NONE') {
+        <od-sla [state]="t.sla.state" />
+      }
+      @if (t.reopenCount > 0) {
+        <span class="od-badge od-badge--danger">Reopened {{ t.reopenCount }}×</span>
+      }
+    </div>
+
+    @if (awaitingYou()) {
+      <div class="banner" role="status">
+        <od-icon name="reply" />
+        <div><strong>The support team is waiting for your reply.</strong> Answer in the conversation below and work on this ticket continues.</div>
+      </div>
+    }
+
+    <div class="detail">
+      <div class="main od-stack">
+        <section class="od-card" aria-labelledby="desc-h">
+          <h2 id="desc-h">Description</h2>
+          <p class="od-pre">{{ t.description }}</p>
+          @if (t.tags.length > 0) {
+            <div class="tags">
+              @for (tag of t.tags; track tag) {
+                <span class="od-chip">{{ tag }}</span>
+              }
+            </div>
+          }
+        </section>
+
+        @if (t.resolutionSummary) {
+          <section class="od-card resolution" aria-labelledby="res-h">
+            <h2 id="res-h"><od-icon name="task_alt" /> Resolution</h2>
+            <p class="od-pre">{{ t.resolutionSummary }}</p>
+          </section>
+        }
+
+        <section class="od-card" aria-label="Conversation and history">
+          <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false" mat-align-tabs="start">
+            <mat-tab>
+              <ng-template mat-tab-label>Conversation @if (comments.data(); as list) { <span class="count">{{ list.length }}</span> }</ng-template>
+              <div class="tab-body od-stack">
+                @if (comments.loading()) {
+                  <od-loading [count]="2" [height]="64" />
+                } @else if (comments.error(); as e) {
+                  <od-error-state [message]="e.message" (retry)="comments.reload()" />
+                } @else if (comments.data(); as list) {
+                  @if (list.length === 0) {
+                    <p class="od-muted">No messages yet.</p>
+                  }
+                  <ol class="comments">
+                    @for (c of list; track c.id) {
+                      <li class="comment" [class.internal]="c.visibility === 'INTERNAL'">
+                        <div class="c-head">
+                          <od-user [user]="c.author" />
+                          @if (c.visibility === 'INTERNAL') {
+                            <span class="od-badge od-badge--warning"><od-icon name="lock" [size]="12" /> Internal note</span>
+                          }
+                          <span class="od-spacer"></span>
+                          <span class="od-muted od-small" [title]="when(c.createdAt)">{{ c.createdAt | relTime }}</span>
+                        </div>
+                        <p class="od-pre">{{ c.body }}</p>
+                      </li>
+                    }
+                  </ol>
+                }
+
+                @if (canComment()) {
+                  <form class="composer" [formGroup]="composer" (ngSubmit)="post(t)" novalidate>
+                    @if (canChooseVisibility()) {
+                      <mat-button-toggle-group formControlName="visibility" aria-label="Who can see this message" class="visibility">
+                        <mat-button-toggle value="PUBLIC">Reply to requester</mat-button-toggle>
+                        <mat-button-toggle value="INTERNAL">Internal note</mat-button-toggle>
+                      </mat-button-toggle-group>
+                    }
+                    <mat-form-field appearance="outline">
+                      <mat-label>{{ composer.controls.visibility.value === 'INTERNAL' && canChooseVisibility() ? 'Internal note (the requester cannot see it)' : 'Write a message' }}</mat-label>
+                      <textarea matInput formControlName="body" rows="4" [maxlength]="limits.commentMax"></textarea>
+                      <mat-hint align="end">{{ composer.controls.body.value.length }} / {{ limits.commentMax }}</mat-hint>
+                      <mat-error>Write something before sending.</mat-error>
+                    </mat-form-field>
+                    @if (postError(); as pe) {
+                      <p class="od-error-text" role="alert">{{ pe }}</p>
+                    }
+                    <div class="composer-actions">
+                      <button mat-flat-button type="submit" [disabled]="posting()">{{ posting() ? 'Sending…' : (canChooseVisibility() && composer.controls.visibility.value === 'INTERNAL' ? 'Add note' : 'Send message') }}</button>
+                    </div>
+                  </form>
+                } @else if (t.status === 'CLOSED') {
+                  <p class="od-muted">This ticket is closed.</p>
+                }
+              </div>
+            </mat-tab>
+            <mat-tab label="History">
+              <div class="tab-body">
+                @if (events.loading()) {
+                  <od-loading [count]="3" [height]="40" />
+                } @else if (events.error(); as e) {
+                  <od-error-state [message]="e.message" (retry)="events.reload()" />
+                } @else if (events.data(); as list) {
+                  <ol class="timeline">
+                    @for (e of list; track e.id) {
+                      <li>
+                        <span class="t-icon" aria-hidden="true"><od-icon [name]="eventIcon(e.type)" [size]="16" /></span>
+                        <div>
+                          <div>
+                            <strong>{{ e.actor?.displayName ?? 'System' }}</strong> {{ e.summary }}
+                            @if (e.visibility === 'INTERNAL') {
+                              <span class="od-badge od-badge--warning">Internal</span>
+                            }
+                          </div>
+                          <div class="od-muted od-small" [title]="when(e.createdAt)">{{ e.createdAt | relTime }}</div>
+                        </div>
+                      </li>
+                    }
+                  </ol>
+                }
+              </div>
+            </mat-tab>
+          </mat-tab-group>
+        </section>
+      </div>
+
+      <aside class="side od-stack" aria-label="Ticket details">
+        <section class="od-card" aria-labelledby="facts-h">
+          <h2 id="facts-h">Details</h2>
+          <dl class="facts">
+            <div><dt>Requester</dt><dd><od-user [user]="t.requester" [showEmail]="staff()" /></dd></div>
+            <div><dt>Assignee</dt><dd><od-user [user]="t.assignee" emptyLabel="Unassigned" /></dd></div>
+            <div><dt>Team</dt><dd>{{ t.team?.name ?? '–' }}</dd></div>
+            <div><dt>Category</dt><dd>{{ t.category.name }}</dd></div>
+            <div><dt>Impact</dt><dd>{{ label(t.impact) }}</dd></div>
+            <div><dt>Urgency</dt><dd>{{ label(t.urgency) }}</dd></div>
+            <div><dt>Created</dt><dd>{{ when(t.createdAt) }}</dd></div>
+            <div><dt>Updated</dt><dd>{{ when(t.updatedAt) }}</dd></div>
+            @if (t.firstResponseAt) {
+              <div><dt>First response</dt><dd>{{ when(t.firstResponseAt) }}</dd></div>
+            }
+            @if (t.resolvedAt) {
+              <div><dt>Resolved</dt><dd>{{ when(t.resolvedAt) }}</dd></div>
+            }
+            @if (t.closedAt) {
+              <div><dt>Closed</dt><dd>{{ when(t.closedAt) }}</dd></div>
+            }
+          </dl>
+        </section>
+
+        @if (t.sla; as sla) {
+          <section class="od-card" aria-labelledby="sla-h">
+            <h2 id="sla-h">Service level</h2>
+            <p class="od-muted od-small">{{ sla.policyName }}@if (sla.paused) { · clock paused }</p>
+            <dl class="facts">
+              <div>
+                <dt>First response</dt>
+                <dd><od-sla [state]="sla.firstResponse.state" /><div class="od-small od-muted">{{ clockText(sla.firstResponse) }}</div></dd>
+              </div>
+              <div>
+                <dt>Resolution</dt>
+                <dd><od-sla [state]="sla.resolution.state" /><div class="od-small od-muted">{{ clockText(sla.resolution) }}</div></dd>
+              </div>
+            </dl>
+          </section>
+        }
+
+        <section class="od-card" aria-labelledby="rel-h">
+          <div class="od-card-head">
+            <h2 id="rel-h">Related tickets</h2>
+            <span class="od-spacer"></span>
+            @if (t.actions.canLinkTickets) {
+              <button mat-button type="button" (click)="linkTicket(t)">Link</button>
+            }
+          </div>
+          @if (t.relatedTickets.length === 0) {
+            <p class="od-muted">None.</p>
+          } @else {
+            <ul class="related">
+              @for (r of t.relatedTickets; track r.id) {
+                <li>
+                  <a [routerLink]="['/tickets', r.id]"><span class="od-mono">{{ r.ticketNumber }}</span> {{ r.title }}</a>
+                  <div class="r-meta">
+                    <od-status [status]="r.status" [staff]="staff()" />
+                    <span class="od-muted od-small">{{ label(r.linkType) }}</span>
+                    @if (t.actions.canLinkTickets) {
+                      <button type="button" class="od-link-button" (click)="unlink(t, r.id, r.ticketNumber)" [attr.aria-label]="'Remove link to ' + r.ticketNumber">Remove</button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (t.actions.canUseAi) {
+          <section class="od-card" aria-labelledby="kb-h">
+            <h2 id="kb-h"><od-icon name="menu_book" /> Help articles</h2>
+            @if (articles.loading()) {
+              <od-loading [count]="2" [height]="32" />
+            } @else if (articles.data(); as found) {
+              @if (found.recommendations.length === 0) {
+                <p class="od-muted">No published article matches this ticket.</p>
+              } @else {
+                <ul class="related">
+                  @for (r of found.recommendations; track r.article.id) {
+                    <li><a [routerLink]="['/kb', r.article.id]">{{ r.article.title }}</a><div class="od-muted od-small">{{ r.article.summary }}</div></li>
+                  }
+                </ul>
+                <p class="od-muted od-small">Found by full-text search{{ found.aiAssisted ? ' and ranked by AI' : '' }}.</p>
+              }
+            } @else if (articles.error()) {
+              <p class="od-muted">Suggestions could not be loaded.</p>
+            }
+          </section>
+
+          <section class="od-card" aria-labelledby="ai-h">
+            <h2 id="ai-h"><od-icon name="smart_toy" /> AI assistant</h2>
+            @if (aiStatus.data(); as ai) {
+              <p>{{ ai.message }}</p>
+              <p class="od-muted od-small">Summaries and reply drafts are not part of this release. Everything else works without AI.</p>
+              @if (isAdmin()) {
+                <a routerLink="/admin/ai">AI configuration</a>
+              }
+            } @else if (aiStatus.error()) {
+              <p class="od-muted">The AI status could not be loaded.</p>
+            }
+          </section>
+        }
+      </aside>
+    </div>
+  }
+</div>

@@ -1,0 +1,107 @@
+<div class="shell">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <aside class="sidebar" [class.open]="navOpen()" id="primary-nav" aria-label="Main navigation">
+    <a class="brand" routerLink="/dashboard">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="var(--od-primary)" />
+        <path d="M8 11.5a2.5 2.5 0 0 1 2.5-2.5h11a2.5 2.5 0 0 1 2.5 2.5v1.3a2.2 2.2 0 0 0 0 4.4v1.3a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 8 19.5v-1.3a2.2 2.2 0 0 0 0-4.4z" fill="var(--od-on-primary)" />
+        <path d="M12.5 15.2l2.4 2.4 4.6-4.6" fill="none" stroke="var(--od-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>OpsDesk <b>AI</b></span>
+    </a>
+    <nav>
+      @for (group of groups(); track group.label) {
+        @if (group.label) {
+          <div class="group-label">{{ group.label }}</div>
+        }
+        @for (item of group.items; track item.path) {
+          <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <od-icon [name]="item.icon" />
+            <span>{{ item.label }}</span>
+            @if (item.path === '/notifications' && notifications.unread() > 0) {
+              <span class="count">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+            }
+          </a>
+        }
+      }
+    </nav>
+    <div class="sidebar-foot od-small od-muted">
+      <span class="dot" [class.live]="false"></span>
+      {{ auth.roleLabel() }}
+    </div>
+  </aside>
+  @if (navOpen()) {
+    <div class="scrim" (click)="navOpen.set(false)" aria-hidden="true"></div>
+  }
+
+  <div class="column">
+    <header class="topbar">
+      <button mat-icon-button class="menu" type="button" (click)="navOpen.set(!navOpen())" aria-label="Toggle navigation" aria-controls="primary-nav" [attr.aria-expanded]="navOpen()">
+        <od-icon name="menu" />
+      </button>
+      <span class="od-spacer"></span>
+
+      @if (canCreate()) {
+        <a mat-flat-button routerLink="/tickets/new" class="new-ticket"><od-icon name="add" [size]="18" /> New ticket</a>
+      }
+
+      <button mat-icon-button type="button" [matMenuTriggerFor]="themeMenu" [attr.aria-label]="'Theme: ' + theme.preference()">
+        <od-icon [name]="themeIcon()" />
+      </button>
+      <mat-menu #themeMenu="matMenu">
+        @for (option of themes; track option.value) {
+          <button mat-menu-item type="button" (click)="theme.set(option.value)" [attr.aria-pressed]="theme.preference() === option.value">
+            <od-icon [name]="option.icon" />
+            <span>{{ option.label }}</span>
+            @if (theme.preference() === option.value) {
+              <od-icon name="check" [size]="18" />
+            }
+          </button>
+        }
+      </mat-menu>
+
+      <button mat-icon-button type="button" [matMenuTriggerFor]="bellMenu" [attr.aria-label]="bellLabel()">
+        <od-icon name="notifications" [matBadge]="notifications.unread() > 0 ? (notifications.unread() > 99 ? '99+' : notifications.unread()) : null" matBadgeSize="small" matBadgeColor="warn" aria-hidden="true" />
+      </button>
+      <mat-menu #bellMenu="matMenu" class="bell-menu">
+        <div class="bell-head" (click)="$event.stopPropagation()">
+          <strong>Notifications</strong>
+          <span class="od-spacer"></span>
+          @if (notifications.unread() > 0) {
+            <button mat-button type="button" (click)="markAll()">Mark all read</button>
+          }
+        </div>
+        @for (n of notifications.latest(); track n.id) {
+          <button mat-menu-item type="button" class="bell-item" [class.unread]="!n.read" (click)="open(n)">
+            <span class="bell-title">{{ n.title }}</span>
+            <span class="bell-body od-muted od-small">{{ n.body }}</span>
+            <span class="bell-time od-muted od-small">{{ n.createdAt | relTime }}</span>
+          </button>
+        } @empty {
+          <div class="bell-empty od-muted" (click)="$event.stopPropagation()">You are all caught up.</div>
+        }
+        <a mat-menu-item routerLink="/notifications"><od-icon name="list" /> <span>All notifications</span></a>
+      </mat-menu>
+
+      <button mat-button type="button" class="account" [matMenuTriggerFor]="accountMenu" [attr.aria-label]="'Account menu, ' + (auth.user()?.displayName ?? '')">
+        <span class="avatar" aria-hidden="true">{{ auth.user()?.displayName?.charAt(0) }}</span>
+        <span class="who">{{ auth.user()?.displayName }}</span>
+        <od-icon name="expand_more" [size]="18" />
+      </button>
+      <mat-menu #accountMenu="matMenu">
+        <div class="account-head" (click)="$event.stopPropagation()">
+          <strong>{{ auth.user()?.displayName }}</strong>
+          <span class="od-muted od-small">{{ auth.user()?.email }}</span>
+          <span class="od-badge od-badge--primary">{{ auth.roleLabel() }}</span>
+        </div>
+        <a mat-menu-item routerLink="/change-password"><od-icon name="key" /> <span>Change password</span></a>
+        <button mat-menu-item type="button" (click)="signOut()"><od-icon name="logout" /> <span>Sign out</span></button>
+      </mat-menu>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>

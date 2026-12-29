@@ -1,0 +1,37 @@
+# Local development. Activate with SPRING_PROFILES_ACTIVE=dev
+# Never use this profile on a public server: Swagger UI is open and cookies are not marked Secure.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: ${OPSDESK_COOKIE_SECURE:false}      # plain http://localhost
+
+spring:
+  datasource:
+    password: ${OPSDESK_DB_PASSWORD:opsdesk}        # set OPSDESK_DB_PASSWORD in .env (docker-compose.yml gives the database the same value); the fallback is only for a throw-away local database
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.opsdesk: DEBUG
+
+opsdesk:
+  security:
+    bcrypt-strength: 10
+  seed:
+    # Creates demo teams, users, tickets and knowledge-base articles on first start, only when the user table
+    # is empty AND OPSDESK_SEED_PASSWORD is set. The seeder refuses to run when the "prod" profile is active.
+    enabled: ${OPSDESK_SEED_ENABLED:true}

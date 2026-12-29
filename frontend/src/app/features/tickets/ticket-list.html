@@ -1,0 +1,155 @@
+<div class="od-page od-stack">
+  <od-page-header title="Tickets" [subtitle]="view.data() ? view.data()!.totalElements + (view.data()!.totalElements === 1 ? ' ticket' : ' tickets') : ''">
+    @if (canCreate()) {
+      <a mat-flat-button routerLink="/tickets/new"><od-icon name="add" [size]="18" /> New ticket</a>
+    }
+  </od-page-header>
+
+  <form class="filters od-card" role="search" aria-label="Filter tickets" (submit)="$event.preventDefault(); submitSearch()">
+    <label class="od-filter grow">Search
+      <input class="od-input" type="search" placeholder="Ticket number, title or description" [value]="text()" (input)="text.set($any($event.target).value)" maxlength="200" />
+    </label>
+    @if (staff()) {
+      <label class="od-filter">Show
+        <select class="od-select" [value]="search().scope ?? ''" (change)="set('scope', $any($event.target).value)">
+          <option value="">Everything I can see</option>
+          <option value="MY_REQUESTS">My requests</option>
+          <option value="ASSIGNED_TO_ME">Assigned to me</option>
+          <option value="MY_TEAMS">My teams</option>
+        </select>
+      </label>
+    }
+    <label class="od-filter">Status
+      <select class="od-select" [value]="statusValue()" (change)="setStatus($any($event.target).value)">
+        @for (o of statusOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="od-filter">Priority
+      <select class="od-select" [value]="priorityValue()" (change)="set('priority', $any($event.target).value)">
+        @for (o of priorityOptions; track o.value) {
+          <option [value]="o.value">{{ o.label }}</option>
+        }
+      </select>
+    </label>
+    @if (staff()) {
+      <label class="od-filter">Deadline
+        <select class="od-select" [value]="slaValue()" (change)="setSla($any($event.target).value)">
+          <option value="">Any</option>
+          <option value="AT_RISK">At risk</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </label>
+      <label class="od-filter">Assignment
+        <select class="od-select" [value]="search().assignment ?? ''" (change)="set('assignment', $any($event.target).value)">
+          <option value="">Any</option>
+          <option value="UNASSIGNED">Unassigned</option>
+          <option value="ASSIGNED">Assigned</option>
+        </select>
+      </label>
+    }
+    <label class="od-filter">Category
+      <select class="od-select" [value]="search().categoryId ?? ''" (change)="set('categoryId', $any($event.target).value)">
+        <option value="">Any category</option>
+        @for (c of categoryList(); track c.id) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </select>
+    </label>
+    @if (staff() && teams().length > 0) {
+      <label class="od-filter">Team
+        <select class="od-select" [value]="search().teamId ?? ''" (change)="set('teamId', $any($event.target).value)">
+          <option value="">Any team</option>
+          @for (t of teams(); track t.id) {
+            <option [value]="t.id">{{ t.name }}</option>
+          }
+        </select>
+      </label>
+    }
+    <div class="filter-actions">
+      <button mat-flat-button type="submit">Search</button>
+      @if (filtersActive()) {
+        <button mat-button type="button" (click)="clear()">Clear filters</button>
+      }
+    </div>
+  </form>
+
+  @if (view.loading()) {
+    <od-loading [count]="6" [height]="44" />
+  } @else if (view.error(); as err) {
+    <od-error-state [message]="err.message" (retry)="view.reload()" />
+  } @else if (view.data(); as page) {
+    @if (page.content.length === 0) {
+      <div class="od-card">
+        @if (filtersActive()) {
+          <od-empty icon="filter_alt_off" title="No tickets match these filters" message="Try removing a filter or searching for something else.">
+            <button mat-stroked-button type="button" (click)="clear()">Clear filters</button>
+          </od-empty>
+        } @else {
+          <od-empty icon="inbox" title="No tickets yet" [message]="canCreate() ? 'When you create a ticket it appears here.' : 'Nothing has been assigned to you or your teams yet.'">
+            @if (canCreate()) {
+              <a mat-flat-button routerLink="/tickets/new">Create a ticket</a>
+            }
+          </od-empty>
+        }
+      </div>
+    } @else {
+      <div class="od-table-wrap" [class.busy]="view.busy()">
+        <table class="od-table list">
+          <caption class="sr-only">Tickets, {{ range() }}</caption>
+          <thead>
+            <tr>
+              @for (c of columns(); track c.label) {
+                <th scope="col" [class]="c.class ?? ''" [attr.aria-sort]="ariaSort(c.sort)">
+                  @if (c.sort) {
+                    <button type="button" class="sort" (click)="sortBy(c.sort)">{{ c.label }}<od-icon [name]="sortIcon(c.sort)" [size]="14" /></button>
+                  } @else {
+                    {{ c.label }}
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of page.content; track t.id) {
+              <tr class="od-clickable" (click)="open(t)">
+                <td class="od-mono nowrap"><a [routerLink]="['/tickets', t.id]" (click)="$event.stopPropagation()">{{ t.ticketNumber }}</a></td>
+                <td class="title">
+                  <div class="od-truncate" [title]="t.title">{{ t.title }}</div>
+                  @if (staff()) {
+                    <div class="od-muted od-small od-truncate">{{ t.requester.displayName }} · {{ t.category.name }}</div>
+                  } @else {
+                    <div class="od-muted od-small od-truncate">{{ t.category.name }}</div>
+                  }
+                </td>
+                <td><od-status [status]="t.status" [staff]="staff()" /></td>
+                <td><od-priority [priority]="t.priority" /></td>
+                @if (staff()) {
+                  <td>@if (t.slaState !== 'NONE') { <od-sla [state]="t.slaState" /> }</td>
+                  <td><od-user [user]="t.assignee" emptyLabel="Unassigned" /></td>
+                }
+                <td class="od-num od-muted nowrap" [title]="t.updatedAt">{{ t.updatedAt | relTime }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="pager" aria-label="Pagination">
+        <span class="od-muted">{{ range() }}</span>
+        <span class="od-spacer"></span>
+        <label class="od-filter inline">Per page
+          <select class="od-select" [value]="search().size" (change)="set('size', $any($event.target).value)">
+            @for (n of pageSizes; track n) {
+              <option [value]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
+        <button mat-stroked-button type="button" [disabled]="page.page === 0" (click)="goToPage(page.page - 1)"><od-icon name="chevron_left" [size]="18" /> Previous</button>
+        <span class="od-small">Page {{ page.page + 1 }} of {{ page.totalPages }}</span>
+        <button mat-stroked-button type="button" [disabled]="page.page + 1 >= page.totalPages" (click)="goToPage(page.page + 1)">Next <od-icon name="chevron_right" [size]="18" /></button>
+      </nav>
+    }
+  }
+</div>

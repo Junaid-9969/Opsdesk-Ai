@@ -1,0 +1,120 @@
+<div class="od-page od-stack">
+  <od-page-header title="New ticket" subtitle="Describe the problem or the request. The more detail you give, the faster it can be solved." back="/tickets" backLabel="Tickets" />
+
+  @if (categories.error(); as err) {
+    <od-error-state [message]="err.message" (retry)="categories.reload()" />
+  } @else {
+    <div class="layout">
+      <form class="od-card od-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        @if (error(); as message) {
+          <div class="od-wide banner" role="alert">{{ message }}</div>
+        }
+
+        <div class="od-wide">
+          <div class="field-label" id="type-label">What is this about?</div>
+          <mat-button-toggle-group formControlName="ticketType" aria-labelledby="type-label" hideSingleSelectionIndicator="false">
+            @for (t of types; track t.value) {
+              <mat-button-toggle [value]="t.value">{{ t.label }}</mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <p class="od-field-hint">An incident is something that is broken or not working. A service request asks for something new, such as access or equipment.</p>
+        </div>
+
+        <mat-form-field appearance="outline" class="od-wide">
+          <mat-label>Title</mat-label>
+          <input matInput formControlName="title" [maxlength]="limits.titleMax" autocomplete="off" placeholder="For example: Cannot connect to the office VPN" />
+          <mat-hint align="end">{{ titleLength() }} / {{ limits.titleMax }}</mat-hint>
+          @if (form.controls.title.hasError('server')) {
+            <mat-error>{{ form.controls.title.getError('server') }}</mat-error>
+          } @else if (form.controls.title.hasError('minlength')) {
+            <mat-error>Use at least 5 characters.</mat-error>
+          } @else {
+            <mat-error>Give the ticket a short title.</mat-error>
+          }
+        </mat-form-field>
+
+        @if (suggestions(); as found) {
+          @if (found.length > 0) {
+            <aside class="od-wide suggestions" aria-label="Suggested help articles">
+              <div class="s-head"><od-icon name="lightbulb" [size]="18" /><strong>These articles may already solve it</strong></div>
+              <ul>
+                @for (s of found; track s.article.id) {
+                  <li>
+                    <a [routerLink]="['/kb', s.article.id]" target="_blank" rel="noopener">{{ s.article.title }}<od-icon name="open_in_new" [size]="14" /></a>
+                    <span class="od-muted od-small">{{ s.article.summary }}</span>
+                  </li>
+                }
+              </ul>
+              <p class="od-muted od-small">Opens in a new tab, so what you typed stays here.</p>
+            </aside>
+          }
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Category</mat-label>
+          <mat-select formControlName="categoryId">
+            @for (c of categoryChoices(); track c.id) {
+              <mat-option [value]="c.id">{{ c.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.categoryId.hasError('server')) {
+            <mat-error>{{ form.controls.categoryId.getError('server') }}</mat-error>
+          } @else {
+            <mat-error>Choose the closest category.</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="pair">
+          <mat-form-field appearance="outline">
+            <mat-label>Impact</mat-label>
+            <mat-select formControlName="impact">
+              @for (l of levels; track l) {
+                <mat-option [value]="l">{{ label(l) }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>How much is affected</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Urgency</mat-label>
+            <mat-select formControlName="urgency">
+              @for (l of levels; track l) {
+                <mat-option [value]="l">{{ label(l) }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>How soon it is needed</mat-hint>
+          </mat-form-field>
+        </div>
+
+        <mat-form-field appearance="outline" class="od-wide">
+          <mat-label>Description</mat-label>
+          <textarea matInput formControlName="description" rows="8" [maxlength]="limits.descriptionMax" placeholder="What happened, what did you expect, what have you tried, and since when?"></textarea>
+          <mat-hint align="end">{{ descriptionLength() }} / {{ limits.descriptionMax }}</mat-hint>
+          @if (form.controls.description.hasError('server')) {
+            <mat-error>{{ form.controls.description.getError('server') }}</mat-error>
+          } @else if (form.controls.description.hasError('minlength')) {
+            <mat-error>Use at least 10 characters so the team can understand the problem.</mat-error>
+          } @else {
+            <mat-error>Describe the problem.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="od-wide">
+          <mat-label>Tags (optional)</mat-label>
+          <input matInput formControlName="tags" autocomplete="off" placeholder="vpn, remote work" />
+          <mat-hint>Separate with commas. Up to 8 tags of 2 to 30 characters.</mat-hint>
+          @if (form.controls.tags.hasError('server')) {
+            <mat-error>{{ form.controls.tags.getError('server') }}</mat-error>
+          } @else {
+            <mat-error>Use up to 8 tags of 2 to 30 characters each.</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="od-wide actions">
+          <button mat-flat-button type="submit" [disabled]="busy()">{{ busy() ? 'Creating…' : 'Create ticket' }}</button>
+          <a mat-button routerLink="/tickets">Cancel</a>
+          <span class="od-muted od-small">Priority is set from impact and urgency.</span>
+        </div>
+      </form>
+    </div>
+  }
+</div>
