@@ -3,7 +3,7 @@
 #   docker build -f infrastructure/docker/backend.Dockerfile -t opsdesk/backend:local .
 
 # ---- 1. build the executable jar --------------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /workspace
 COPY backend/pom.xml ./
 COPY backend/src ./src
