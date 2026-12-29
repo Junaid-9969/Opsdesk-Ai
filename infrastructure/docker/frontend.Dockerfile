@@ -4,7 +4,7 @@
 #   docker build -f infrastructure/docker/frontend.Dockerfile -t opsdesk/frontend:local .
 
 # ---- 1. build the Angular app ---------------------------------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /workspace
 ENV NG_CLI_ANALYTICS=false
 COPY frontend/package.json frontend/package-lock.json ./
