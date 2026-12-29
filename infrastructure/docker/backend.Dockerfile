@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/root/.m2 \
  && mv target/opsdesk-backend-*.jar target/app.jar
 
 # ---- 2. run it on a small JRE as an unprivileged user ----------------------------------------------------
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 RUN addgroup -S opsdesk && adduser -S -G opsdesk -h /app opsdesk
 WORKDIR /app
 COPY --from=build --chown=opsdesk:opsdesk /workspace/target/app.jar app.jar
