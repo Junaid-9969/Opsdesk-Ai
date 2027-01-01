@@ -3,10 +3,13 @@ package com.opsdesk.ai.web;
 import com.opsdesk.ai.dto.AiKbRecommendationRequest;
 import com.opsdesk.ai.dto.AiKbRecommendations;
 import com.opsdesk.ai.dto.AiStatusDto;
+import com.opsdesk.ai.dto.AiTextDto;
 import com.opsdesk.ai.dto.RecurringInsightsDto;
 import com.opsdesk.ai.service.AiAvailabilityService;
 import com.opsdesk.ai.service.KbRecommendationService;
 import com.opsdesk.ai.service.RecurringInsightsService;
+import com.opsdesk.ai.service.TicketAiService;
+import com.opsdesk.common.error.ApiException;
 import com.opsdesk.common.web.ApiPaths;
 import com.opsdesk.security.AppUser;
 import com.opsdesk.security.CurrentUser;
@@ -23,9 +26,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * AI-assisted operations. Features that need a language model answer {@code 503 AI_UNAVAILABLE} with an explanation
- * while no provider is connected; the knowledge-base suggestions and the recurring-problem statistics do not need one
- * and always work.
+ * AI-assisted operations. Ticket summaries and reply drafts use the connected language model and answer
+ * {@code 503 AI_UNAVAILABLE} with an explanation while none is connected; triage and natural-language search are not
+ * built yet and always answer 503. The knowledge-base suggestions and the recurring-problem statistics do not need a
+ * model and always work.
  */
 @RestController
 @RequestMapping(ApiPaths.BASE + "/ai")
@@ -35,13 +39,15 @@ public class AiController {
     private final AiAvailabilityService availability;
     private final KbRecommendationService recommendations;
     private final RecurringInsightsService insights;
+    private final TicketAiService ticketAi;
     private final CurrentUser currentUser;
 
     public AiController(AiAvailabilityService availability, KbRecommendationService recommendations,
-                        RecurringInsightsService insights, CurrentUser currentUser) {
+                        RecurringInsightsService insights, TicketAiService ticketAi, CurrentUser currentUser) {
         this.availability = availability;
         this.recommendations = recommendations;
         this.insights = insights;
+        this.ticketAi = ticketAi;
         this.currentUser = currentUser;
     }
 
@@ -67,24 +73,24 @@ public class AiController {
     @PostMapping("/triage")
     @PreAuthorize("hasAuthority('AI_ASSIST')")
     public void triage() {
-        throw availability.unavailable();
+        throw ApiException.aiUnavailable("AI triage is not available in this version yet.");
     }
 
     @PostMapping("/tickets/{id}/summary")
     @PreAuthorize("hasAuthority('AI_ASSIST')")
-    public void summary(@PathVariable UUID id) {
-        throw availability.unavailable();
+    public AiTextDto summary(@PathVariable UUID id) {
+        return ticketAi.summarize(id, currentUser.require());
     }
 
     @PostMapping("/tickets/{id}/suggest-reply")
     @PreAuthorize("hasAuthority('AI_ASSIST')")
-    public void suggestReply(@PathVariable UUID id) {
-        throw availability.unavailable();
+    public AiTextDto suggestReply(@PathVariable UUID id) {
+        return ticketAi.suggestReply(id, currentUser.require());
     }
 
     @PostMapping("/search/interpret")
     @PreAuthorize("hasAuthority('AI_ASSIST')")
     public void interpretSearch() {
-        throw availability.unavailable();
+        throw ApiException.aiUnavailable("AI search is not available in this version yet.");
     }
 }

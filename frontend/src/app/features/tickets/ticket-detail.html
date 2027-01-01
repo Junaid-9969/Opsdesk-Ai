@@ -244,7 +244,32 @@
             <h2 id="ai-h"><od-icon name="smart_toy" /> AI assistant</h2>
             @if (aiStatus.data(); as ai) {
               <p>{{ ai.message }}</p>
-              <p class="od-muted od-small">Summaries and reply drafts are not part of this release. Everything else works without AI.</p>
+              @if (ai.features.SUMMARY || ai.features.SUGGEST_REPLY) {
+                <div class="ai-actions">
+                  @if (ai.features.SUMMARY) {
+                    <button mat-stroked-button type="button" (click)="summarize(t)" [disabled]="aiBusy() !== null">
+                      {{ aiBusy() === 'summary' ? 'Summarising…' : 'Summarise ticket' }}
+                    </button>
+                  }
+                  @if (ai.features.SUGGEST_REPLY && (t.actions.canCommentPublic)) {
+                    <button mat-stroked-button type="button" (click)="draftReply(t)" [disabled]="aiBusy() !== null">
+                      {{ aiBusy() === 'reply' ? 'Writing…' : 'Draft a reply' }}
+                    </button>
+                  }
+                </div>
+                @if (aiError(); as err) {
+                  <p class="od-error-text" role="alert">{{ err }}</p>
+                }
+                @if (aiSummary(); as sum) {
+                  <div class="ai-summary" aria-live="polite">
+                    <p class="od-small"><strong>{{ sum.demo ? 'Demo placeholder' : 'AI summary' }}</strong>: check it against the ticket before relying on it.</p>
+                    <p class="ai-text">{{ sum.text }}</p>
+                  </div>
+                }
+                <p class="od-muted od-small">Drafts are suggestions. Nothing is sent or changed until you do it.</p>
+              } @else {
+                <p class="od-muted od-small">Summaries and reply drafts need an AI provider (see AI configuration). Everything else works without AI.</p>
+              }
               @if (isAdmin()) {
                 <a routerLink="/admin/ai">AI configuration</a>
               }

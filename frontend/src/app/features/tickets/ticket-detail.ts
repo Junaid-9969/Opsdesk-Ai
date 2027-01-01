@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatTabsModule } from '@angular/material/tabs';
 import { debounceTime, filter, firstValueFrom } from 'rxjs';
 import { AiApi } from '../../core/api/ai.api';
-import { CommentVisibility, SlaClock, TicketDetail, TicketEventType, TransitionOption } from '../../core/api/api.models';
+import { AiText, CommentVisibility, SlaClock, TicketDetail, TicketEventType, TransitionOption } from '../../core/api/api.models';
 import { TicketsApi } from '../../core/api/tickets.api';
 import { AuthStore } from '../../core/auth/auth.store';
 import { AppConfigStore } from '../../core/config/app-config.store';
@@ -99,6 +99,9 @@ export class TicketDetailComponent {
   protected readonly isAdmin = computed(() => this.auth.has('AI_CONFIGURE'));
   protected readonly acting = signal(false);
   protected readonly posting = signal(false);
+  protected readonly aiBusy = signal<'summary' | 'reply' | null>(null);
+  protected readonly aiSummary = signal<AiText | null>(null);
+  protected readonly aiError = signal<string | null>(null);
   protected readonly postError = signal<string | null>(null);
   protected readonly typeLabel = (type: string): string => TICKET_TYPES.find((t) => t.value === type)?.label ?? labelize(type);
   protected readonly label = labelize;
@@ -228,6 +231,34 @@ export class TicketDetailComponent {
       this.afterChange('Link removed');
     } catch (e) {
       this.toast.error(toApiRequestError(e).message);
+    }
+  }
+
+  /** Asks the AI for a summary. Nothing is saved: it is only shown here. */
+  protected async summarize(ticket: TicketDetail): Promise<void> {
+    this.aiBusy.set('summary');
+    this.aiError.set(null);
+    try {
+      this.aiSummary.set(await firstValueFrom(this.ai.summarizeTicket(ticket.id)));
+    } catch (e) {
+      this.aiError.set(toApiRequestError(e).message);
+    } finally {
+      this.aiBusy.set(null);
+    }
+  }
+
+  /** Puts an AI draft into the message box for the agent to edit; it is never sent automatically. */
+  protected async draftReply(ticket: TicketDetail): Promise<void> {
+    this.aiBusy.set('reply');
+    this.aiError.set(null);
+    try {
+      const draft = await firstValueFrom(this.ai.suggestReply(ticket.id));
+      this.composer.patchValue({ visibility: 'PUBLIC', body: draft.text.slice(0, this.limits.commentMax) });
+      this.toast.success(draft.demo ? 'Demo placeholder inserted. It is not a real AI answer.' : 'AI draft inserted. Read and edit it before sending.');
+    } catch (e) {
+      this.aiError.set(toApiRequestError(e).message);
+    } finally {
+      this.aiBusy.set(null);
     }
   }
 

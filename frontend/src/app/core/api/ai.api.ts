@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AiKbRecommendationRequest, AiKbRecommendations, AiStatus } from './api.models';
+import { AiKbRecommendationRequest, AiKbRecommendations, AiStatus, AiText, Uuid } from './api.models';
 import { API_BASE } from './http';
 
-/** AI-related calls the pages use. Everything that needs a language model reports 503 AI_UNAVAILABLE until one is connected. */
+/** AI-related calls the pages use. Calls that need a language model report 503 AI_UNAVAILABLE until one is connected. */
 @Injectable({ providedIn: 'root' })
 export class AiApi {
   private readonly http = inject(HttpClient);
@@ -15,5 +15,13 @@ export class AiApi {
 
   kbRecommendations(request: AiKbRecommendationRequest): Observable<AiKbRecommendations> {
     return this.http.post<AiKbRecommendations>(`${API_BASE}/ai/kb-recommendations`, request);
+  }
+
+  summarizeTicket(ticketId: Uuid): Observable<AiText> {
+    return this.http.post<AiText>(`${API_BASE}/ai/tickets/${ticketId}/summary`, {});
+  }
+
+  suggestReply(ticketId: Uuid): Observable<AiText> {
+    return this.http.post<AiText>(`${API_BASE}/ai/tickets/${ticketId}/suggest-reply`, {});
   }
 }

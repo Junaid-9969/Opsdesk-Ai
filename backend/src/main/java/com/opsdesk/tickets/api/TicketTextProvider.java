@@ -13,4 +13,11 @@ public interface TicketTextProvider {
      *         may not see it (indistinguishable on purpose)
      */
     TicketText visibleText(UUID ticketId, AppUser viewer);
+
+    /**
+     * The ticket with its comments, limited to what the viewer may see.
+     *
+     * @throws com.opsdesk.common.error.ApiException with {@code NOT_FOUND} as for {@link #visibleText}
+     */
+    TicketConversation visibleConversation(UUID ticketId, AppUser viewer);
 }

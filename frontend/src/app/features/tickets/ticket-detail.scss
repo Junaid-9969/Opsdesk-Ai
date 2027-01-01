@@ -28,3 +28,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .od-link-button:hover { text-decoration: underline; }
 .od-link-button:focus-visible { outline: 2px solid var(--od-primary); border-radius: 4px; }
 h2 od-icon { vertical-align: -4px; margin-right: 4px; }
+
+.ai-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ai-summary { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--od-surface-3); }
+.ai-text { white-space: pre-wrap; margin: 4px 0 0; }

@@ -90,6 +90,10 @@ management:
     web:
       exposure:
         include: health,info
+        health:            
+    mail:           
+      enabled: false 
+
   endpoint:
     health:
       probes:
@@ -148,7 +152,7 @@ opsdesk:
     from: ${OPSDESK_MAIL_FROM:no-reply@opsdesk.local}
     base-url: ${OPSDESK_PUBLIC_URL:http://localhost:4200}
   ai:
-    provider: ${OPSDESK_AI_PROVIDER:none}                # none | openai | anthropic | mock
+    provider: ${OPSDESK_AI_PROVIDER:none}                # none | gemini | mock
     base-url: ${OPSDESK_AI_BASE_URL:}
     api-key: ${OPSDESK_AI_API_KEY:}
     model: ${OPSDESK_AI_MODEL:}

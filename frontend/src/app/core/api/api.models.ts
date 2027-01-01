@@ -779,6 +779,14 @@ export interface AiStatus {
   features: Record<AiFeature, boolean>;
   limits: { perMinute: number; perDay: number; usedToday: number };
 }
+/** An AI-written suggestion for a person to read, edit and accept; mirrors AiTextDto. */
+export interface AiText {
+  text: string;
+  provider: string;
+  model: string;
+  /** True when the text is a labelled placeholder from the demo provider, not a model answer. */
+  demo: boolean;
+}
 export interface AiTriageRequest {
   /** Triage an existing ticket... */
   ticketId?: Uuid;
